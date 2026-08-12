@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bank Sampah Sekolah - Terintegrasi Google Sheets</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Google Fonts Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- SheetJS (xlsx) for Excel Import & Export -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .tab-btn.active {
+            background-color: #10b981;
+            color: #ffffff;
+            box-shadow: 0 4px 6px -1px rgba(16, 185, 129, 0.3);
+        }
+    </style>
+</head>
+<body class="text-slate-800 bg-slate-50 min-h-screen flex flex-col">
+
+    <!-- Header / Navbar -->
+    <header class="bg-emerald-700 text-white shadow-lg sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-emerald-600 p-2.5 rounded-xl shadow-inner text-2xl">
+                    🌱
+                </div>
+                <div>
+                    <h1 class="text-xl font-bold tracking-wide">Bank Sampah Sekolah</h1>
+                    <p class="text-xs text-emerald-200">Sistem Pencatatan Setoran & Tabungan Siswa</p>
+                </div>
+            </div>
+            
+            <div class="flex items-center gap-2 bg-emerald-800/60 p-1.5 rounded-xl border border-emerald-600/40 text-xs sm:text-sm">
+                <span id="sync-status-badge" class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-200 font-medium flex items-center gap-1.5">
+                    <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                    Tersimpan Lokal
+                </span>
+                <button onclick="openSettingsModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-medium transition shadow-sm flex items-center gap-1.5">
+                    <i class="fa-solid fa-file-excel"></i> Setup Spreadsheet
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex-1 w-full">
+
+        <!-- Top Stats Cards -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                <div class="p-3.5 bg-emerald-100 text-emerald-600 rounded-xl text-xl">
+                    <i class="fa-solid fa-weight-hanging"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Sampah</p>
+                    <h3 class="text-2xl font-bold text-slate-800" id="stat-total-berat">0 kg</h3>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                <div class="p-3.5 bg-blue-100 text-blue-600 rounded-xl text-xl">
+                    <i class="fa-solid fa-wallet"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Nilai (Rp)</p>
+                    <h3 class="text-2xl font-bold text-slate-800" id="stat-total-nilai">Rp 0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                <div class="p-3.5 bg-amber-100 text-amber-600 rounded-xl text-xl">
+                    <i class="fa-solid fa-user-graduate"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Siswa Aktif</p>
+                    <h3 class="text-2xl font-bold text-slate-800" id="stat-total-siswa">0</h3>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-sm border border-slate-200/80 flex items-center gap-4">
+                <div class="p-3.5 bg-purple-100 text-purple-600 rounded-xl text-xl">
+                    <i class="fa-solid fa-receipt"></i>
+                </div>
+                <div>
+                    <p class="text-xs font-semibold text-slate-500 uppercase tracking-wider">Total Setoran</p>
+                    <h3 class="text-2xl font-bold text-slate-800" id="stat-total-transaksi">0</h3>
+                </div>
+            </div>
+        </div>
+
+        <!-- Navigation Tabs -->
+        <div class="flex overflow-x-auto gap-2 bg-slate-200/70 p-1.5 rounded-2xl mb-6 border border-slate-200">
+            <button onclick="switchTab('setor')" id="tab-setor" class="tab-btn active px-5 py-2.5 rounded-xl font-medium text-sm transition flex items-center gap-2 whitespace-nowrap">
+                <i class="fa-solid fa-plus-circle"></i> Input Setor Sampah
+            </button>
+            <button onclick="switchTab('siswa')" id="tab-siswa" class="tab-btn px-5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 transition flex items-center gap-2 whitespace-nowrap">
+                <i class="fa-solid fa-id-card"></i> Master Data Siswa
+            </button>
+            <button onclick="switchTab('rekap')" id="tab-rekap" class="tab-btn px-5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 transition flex items-center gap-2 whitespace-nowrap">
+                <i class="fa-solid fa-table-list"></i> Rekap Transaksi
+            </button>
+            <button onclick="switchTab('saldo')" id="tab-saldo" class="tab-btn px-5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 transition flex items-center gap-2 whitespace-nowrap">
+                <i class="fa-solid fa-address-book"></i> Saldo Siswa
+            </button>
+            <button onclick="switchTab('harga')" id="tab-harga" class="tab-btn px-5 py-2.5 rounded-xl font-medium text-sm text-slate-600 hover:text-slate-900 transition flex items-center gap-2 whitespace-nowrap">
+                <i class="fa-solid fa-tags"></i> Daftar Harga Sampah
+            </button>
+        </div>
+
+        <!-- TAB 1: FORM INPUT SETOR SAMPAH -->
+        <div id="section-setor" class="tab-content block">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Form Input -->
+                <div class="lg:col-span-2 bg-white p-6 sm:p-8 rounded-2xl shadow-sm border border-slate-200/80">
+                    <div class="flex items-center justify-between border-b border-slate-100 pb-4 mb-6">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">Form Transaksi Setoran</h2>
+                            <p class="text-xs text-slate-500">Pilih siswa dari Master Data untuk mencatat setoran</p>
+                        </div>
+                        <span class="text-xs bg-emerald-50 text-emerald-700 font-semibold px-3 py-1 rounded-full border border-emerald-200">
+                            Terhitung Otomatis
+                        </span>
+                    </div>
+
+                    <form id="form-setor" onsubmit="handleSetorSubmit(event)" class="space-y-5">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                            <!-- Pilih Siswa (Master Data) -->
+                            <div>
+                                <div class="flex justify-between items-center mb-2">
+                                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider">Nama Siswa <span class="text-rose-500">*</span></label>
+                                    <button type="button" onclick="switchTab('siswa')" class="text-[11px] text-emerald-600 hover:underline font-semibold flex items-center gap-1">
+                                        <i class="fa-solid fa-user-plus"></i> Kelola Siswa
+                                    </button>
+                                </div>
+                                <select id="select-siswa-id" required onchange="handleMasterSiswaSelect()"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm">
+                                    <option value="">-- Pilih Siswa dari Master Data --</option>
+                                </select>
+                                <input type="hidden" id="input-nama">
+                            </div>
+
+                            <!-- Kelas -->
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Kelas <span class="text-rose-500">*</span></label>
+                                <input type="text" id="input-kelas" required readonly placeholder="Otomatis terisi dari master data"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 bg-slate-100 font-semibold text-slate-700 outline-none transition text-sm">
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                            <!-- Jenis Sampah -->
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Jenis Sampah <span class="text-rose-500">*</span></label>
+                                <select id="input-jenis" required onchange="updateHargaDanTotal()" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm">
+                                    <option value="">-- Pilih Jenis --</option>
+                                </select>
+                            </div>
+
+                            <!-- Nilai (Harga per kg) -->
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Nilai (Rp / kg) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="input-nilai" required min="0" placeholder="0" oninput="calculateTotal()"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm bg-slate-50 font-semibold text-slate-700">
+                            </div>
+
+                            <!-- Berat (kg) -->
+                            <div>
+                                <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Berat (kg) <span class="text-rose-500">*</span></label>
+                                <input type="number" id="input-berat" step="0.01" min="0.01" required placeholder="0.0" oninput="calculateTotal()"
+                                    class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 outline-none transition text-sm">
+                            </div>
+                        </div>
+
+                        <!-- Jumlah Total (Calculated) -->
+                        <div class="bg-emerald-50 border border-emerald-200 p-4 rounded-xl flex items-center justify-between">
+                            <div>
+                                <span class="text-xs font-bold text-emerald-800 uppercase tracking-wider block">Jumlah Total Nilai</span>
+                                <span class="text-xs text-emerald-600">Rumus: Berat (kg) × Nilai (Rp)</span>
+                            </div>
+                            <div class="text-2xl font-extrabold text-emerald-700" id="display-total">
+                                Rp 0
+                            </div>
+                        </div>
+
+                        <div class="flex gap-3 pt-2">
+                            <button type="submit" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-3 px-6 rounded-xl transition shadow-md hover:shadow-lg flex items-center justify-center gap-2 text-sm">
+                                <i class="fa-solid fa-paper-plane"></i> Simpan Setoran Sampah
+                            </button>
+                            <button type="button" onclick="resetForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-3 px-5 rounded-xl transition text-sm">
+                                Reset
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Info Sidebar / Quick Calculator -->
+                <div class="bg-gradient-to-br from-emerald-800 to-teal-900 text-white p-6 rounded-2xl shadow-sm flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center gap-2 text-emerald-300 font-semibold text-sm mb-4">
+                            <i class="fa-solid fa-circle-info"></i> Petunjuk Petugas
+                        </div>
+                        <ul class="space-y-3 text-xs text-emerald-100 leading-relaxed">
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check-circle text-emerald-400 mt-0.5"></i>
+                                Pastikan barang telah dipilah bersih dari kontaminan non-daur ulang.
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check-circle text-emerald-400 mt-0.5"></i>
+                                Timbang dengan akurat menggunakan timbangan digital.
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check-circle text-emerald-400 mt-0.5"></i>
+                                Nilai per kg terisi otomatis sesuai patokan harga aktif.
+                            </li>
+                            <li class="flex items-start gap-2">
+                                <i class="fa-solid fa-check-circle text-emerald-400 mt-0.5"></i>
+                                Apabila integrasi Spreadsheet diaktifkan, data akan otomatis terkirim ke Google Sheet Sekolah.
+                            </li>
+                        </ul>
+                    </div>
+                    <div class="mt-6 pt-4 border-t border-emerald-700/60 text-xs text-emerald-200 flex justify-between items-center">
+                        <span>Status Google Sheet:</span>
+                        <span id="sidebar-sheet-status" class="font-bold text-amber-300">Belum Terhubung</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB MASTER DATA SISWA -->
+        <div id="section-siswa" class="tab-content hidden">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Form Tambah/Edit Siswa -->
+                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                    <h2 class="text-lg font-bold text-slate-800 border-b border-slate-100 pb-3 mb-4 flex items-center gap-2">
+                        <i class="fa-solid fa-user-plus text-emerald-600"></i>
+                        <span id="form-siswa-title">Tambah Siswa Baru</span>
+                    </h2>
+                    <form id="form-master-siswa" onsubmit="handleMasterSiswaSubmit(event)" class="space-y-4">
+                        <input type="hidden" id="master-siswa-index" value="-1">
+                        
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">NIS / NISN (Opsional)</label>
+                            <input type="text" id="master-siswa-nis" placeholder="Contoh: 20260101"
+                                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Nama Lengkap Siswa <span class="text-rose-500">*</span></label>
+                            <input type="text" id="master-siswa-nama" required placeholder="Contoh: Budi Santoso"
+                                class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-1.5">Kelas <span class="text-rose-500">*</span></label>
+                            <select id="master-siswa-kelas" required class="w-full px-3.5 py-2 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                                <option value="">-- Pilih Kelas --</option>
+                                <option value="7-A">7-A</option>
+                                <option value="7-B">7-B</option>
+                                <option value="7-C">7-C</option>
+                                <option value="8-A">8-A</option>
+                                <option value="8-B">8-B</option>
+                                <option value="8-C">8-C</option>
+                                <option value="9-A">9-A</option>
+                                <option value="9-B">9-B</option>
+                                <option value="9-C">9-C</option>
+                            </select>
+                        </div>
+
+                        <div class="flex gap-2 pt-2">
+                            <button type="submit" id="btn-save-siswa" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold py-2.5 rounded-xl transition text-xs shadow-sm flex items-center justify-center gap-1.5">
+                                <i class="fa-solid fa-floppy-disk"></i> Simpan Data Siswa
+                            </button>
+                            <button type="button" onclick="resetMasterSiswaForm()" class="bg-slate-200 hover:bg-slate-300 text-slate-700 font-semibold py-2.5 px-4 rounded-xl transition text-xs">
+                                Batal
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Tabel Daftar Master Siswa -->
+                <div class="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
+                        <div>
+                            <h2 class="text-lg font-bold text-slate-800">Daftar Master Data Siswa</h2>
+                            <p class="text-xs text-slate-500">Kelola daftar seluruh siswa peserta bank sampah</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <input type="text" id="search-master-siswa" oninput="renderMasterSiswaTable()" placeholder="Cari nama / NIS / kelas..." 
+                                class="px-3.5 py-2 text-xs rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-emerald-500 w-full sm:w-44">
+                            
+                            <!-- Tombol Fitur Excel Template, Export, & Import -->
+                            <button onclick="downloadTemplateSiswa()" class="px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm border border-slate-300" title="Unduh Template Excel">
+                                <i class="fa-solid fa-file-excel text-emerald-600"></i> Template
+                            </button>
+                            
+                            <button onclick="exportSiswaToExcel()" class="px-3 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm" title="Export Excel Siswa">
+                                <i class="fa-solid fa-file-export"></i> Export
+                            </button>
+
+                            <label class="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+                                <i class="fa-solid fa-file-import"></i> Import Excel
+                                <input type="file" id="import-excel-file" accept=".xlsx, .xls, .csv" onchange="handleImportExcel(event)" class="hidden">
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-xs border-collapse">
+                            <thead>
+                                <tr class="bg-slate-100/80 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
+                                    <th class="p-3">No</th>
+                                    <th class="p-3">NIS</th>
+                                    <th class="p-3">Nama Siswa</th>
+                                    <th class="p-3">Kelas</th>
+                                    <th class="p-3 text-center">Total Setor</th>
+                                    <th class="p-3 text-center">Aksi</th>
+                                </tr>
+                            </thead>
+                            <tbody id="table-master-siswa-body" class="divide-y divide-slate-100 text-slate-700">
+                                <!-- Populated dynamically -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 3: REKAP TRANSAKSI -->
+        <div id="section-rekap" class="tab-content hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Rekapitulasi Setoran Sampah</h2>
+                        <p class="text-xs text-slate-500">Seluruh riwayat transaksi tabungan sampah siswa</p>
+                    </div>
+
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input type="text" id="search-rekap" oninput="renderRekapTable()" placeholder="Cari Siswa / Kelas..." 
+                            class="px-3.5 py-2 text-xs rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-emerald-500">
+                        
+                        <button onclick="exportToCSV()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-file-csv"></i> Unduh CSV
+                        </button>
+
+                        <button onclick="syncAllToSheet()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                            <i class="fa-solid fa-cloud-arrow-up"></i> Kirim Ke Google Sheet
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Table -->
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100/80 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
+                                <th class="p-3.5 rounded-l-xl">No / ID</th>
+                                <th class="p-3.5">Tanggal</th>
+                                <th class="p-3.5">Nama Siswa</th>
+                                <th class="p-3.5">Kelas</th>
+                                <th class="p-3.5">Jenis Sampah</th>
+                                <th class="p-3.5 text-right">Berat (kg)</th>
+                                <th class="p-3.5 text-right">Nilai (Rp/kg)</th>
+                                <th class="p-3.5 text-right">Jumlah Total</th>
+                                <th class="p-3.5 text-center rounded-r-xl">Aksi</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-rekap-body" class="divide-y divide-slate-100 text-slate-700">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 4: SALDO SISWA -->
+        <div id="section-saldo" class="tab-content hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6 pb-4 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Buku Saldo & Tabungan Siswa</h2>
+                        <p class="text-xs text-slate-500">Akumulasi total sampah yang dikumpulkan dan nilai rupiah tiap siswa</p>
+                    </div>
+                    <input type="text" id="search-saldo" oninput="renderSaldoTable()" placeholder="Cari nama siswa / kelas..." 
+                        class="px-3.5 py-2 text-xs rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-emerald-500 w-full sm:w-64">
+                </div>
+
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left text-xs border-collapse">
+                        <thead>
+                            <tr class="bg-slate-100/80 text-slate-600 font-bold uppercase tracking-wider border-b border-slate-200">
+                                <th class="p-3.5 rounded-l-xl">Nama Siswa</th>
+                                <th class="p-3.5">Kelas</th>
+                                <th class="p-3.5 text-center">Frekuensi Setor</th>
+                                <th class="p-3.5 text-right">Total Berat (kg)</th>
+                                <th class="p-3.5 text-right rounded-r-xl">Total Saldo (Rp)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="table-saldo-body" class="divide-y divide-slate-100 text-slate-700">
+                            <!-- Populated dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- TAB 5: DAFTAR HARGA SAMPAH -->
+        <div id="section-harga" class="tab-content hidden">
+            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200/80 max-w-3xl mx-auto">
+                <div class="flex justify-between items-center mb-6 pb-4 border-b border-slate-100">
+                    <div>
+                        <h2 class="text-lg font-bold text-slate-800">Pengaturan Harga Sampah per Kg</h2>
+                        <p class="text-xs text-slate-500">Sesuaikan patokan tarif nilai tukar sampah sekolah</p>
+                    </div>
+                    <button onclick="addNewJenisHarga()" class="px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-semibold transition flex items-center gap-1.5 shadow-sm">
+                        <i class="fa-solid fa-plus"></i> Tambah Kategori
+                    </button>
+                </div>
+
+                <div id="harga-list" class="space-y-3">
+                    <!-- Populated dynamically -->
+                </div>
+            </div>
+        </div>
+
+    </main>
+
+    <!-- Modal Integrasi Google Sheets Apps Script -->
+    <div id="modal-settings" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+        <div class="bg-white w-full max-w-lg rounded-2xl shadow-xl overflow-hidden animate-fade-in">
+            <div class="bg-emerald-700 text-white p-5 flex justify-between items-center">
+                <div class="flex items-center gap-2">
+                    <i class="fa-solid fa-file-excel text-xl"></i>
+                    <h3 class="font-bold text-base">Integrasi Google Sheets</h3>
+                </div>
+                <button onclick="closeSettingsModal()" class="text-white/80 hover:text-white text-lg">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-4">
+                <p class="text-xs text-slate-600 leading-relaxed">
+                    Aplikasi ini dapat mengirimkan setiap data setoran secara langsung ke Google Sheets sekolah Anda menggunakan <strong>Google Apps Script (Web App)</strong>.
+                </p>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 uppercase tracking-wider mb-2">Google Apps Script Web App URL</label>
+                    <input type="url" id="sheet-url-input" placeholder="https://script.google.com/macros/s/AKfycbx.../exec" 
+                        class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                </div>
+
+                <div class="bg-amber-50 p-3.5 rounded-xl border border-amber-200 text-xs text-amber-800 space-y-1">
+                    <p class="font-bold"><i class="fa-solid fa-triangle-exclamation"></i> Langkah Singkat Apps Script:</p>
+                    <ol class="list-decimal pl-4 space-y-0.5 text-slate-700">
+                        <li>Buat Google Sheet dengan header: ID, Tanggal, Nama, Kelas, Jenis, Berat, Nilai, Total</li>
+                        <li>Klik Ekstensi &gt; Apps Script, tempel fungsi <code class="bg-amber-100 px-1 rounded">doPost(e)</code></li>
+                        <li>Deploy sebagai Web App, atur akses "Who has access" ke <strong>Anyone</strong>.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <div class="bg-slate-50 p-4 border-t border-slate-100 flex justify-end gap-2">
+                <button onclick="closeSettingsModal()" class="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 text-xs font-semibold rounded-xl transition">
+                    Batal
+                </button>
+                <button onclick="saveSheetUrl()" class="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-xl transition">
+                    Simpan URL
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="toast" class="fixed bottom-5 right-5 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-xl text-xs flex items-center gap-2 transform translate-y-20 opacity-0 transition-all duration-300 z-50">
+        <i id="toast-icon" class="fa-solid fa-circle-check text-emerald-400"></i>
+        <span id="toast-msg">Pesan notifikasi</span>
+    </div>
+
+    <script>
+        // Master Data Siswa Default Storage
+        let masterSiswa = JSON.parse(localStorage.getItem('bank_sampah_master_siswa')) || [
+            { id: 'S-101', nis: '202601', nama: 'Budi Santoso', kelas: '7-A' },
+            { id: 'S-102', nis: '202602', nama: 'Siti Rahma', kelas: '8-B' },
+            { id: 'S-103', nis: '202603', nama: 'Ahmad Rizky', kelas: '9-C' },
+            { id: 'S-104', nis: '202604', nama: 'Dewi Lestari', kelas: '7-B' },
+            { id: 'S-105', nis: '202605', nama: 'Fajar Nugraha', kelas: '8-A' }
+        ];
+
+        // Default Sample Categories and Pricing
+        let wastePrices = JSON.parse(localStorage.getItem('bank_sampah_harga')) || [
+            { id: 1, jenis: 'Plastik Botol/Gelas', harga: 3000 },
+            { id: 2, jenis: 'Kertas & Kardus', harga: 1500 },
+            { id: 3, jenis: 'Kaleng & Logam', harga: 5000 },
+            { id: 4, jenis: 'Minyak Jelantah', harga: 6000 },
+            { id: 5, jenis: 'Kaca / Botol Kaca', harga: 1000 }
+        ];
+
+        // Default Sample Transactions
+        let transactions = JSON.parse(localStorage.getItem('bank_sampah_transaksi')) || [
+            { id: 'TRX-101', tanggal: '2026-08-01 08:30', nama: 'Budi Santoso', kelas: '7-A', jenis: 'Plastik Botol/Gelas', berat: 2.5, nilai: 3000, total: 7500 },
+            { id: 'TRX-102', tanggal: '2026-08-01 09:15', nama: 'Siti Rahma', kelas: '8-B', jenis: 'Kertas & Kardus', berat: 4.0, nilai: 1500, total: 6000 },
+            { id: 'TRX-103', tanggal: '2026-08-02 10:00', nama: 'Ahmad Rizky', kelas: '9-C', jenis: 'Kaleng & Logam', berat: 1.2, nilai: 5000, total: 6000 }
+        ];
+
+        let googleSheetUrl = localStorage.getItem('bank_sampah_sheet_url') || '';
+
+        window.addEventListener('DOMContentLoaded', () => {
+            saveDataLocal();
+            renderMasterSiswaDropdown();
+            renderMasterSiswaTable();
+            populateJenisDropdown();
+            renderStats();
+            renderRekapTable();
+            renderSaldoTable();
+            renderHargaSettings();
+            updateSheetStatusUI();
+        });
+
+        function saveDataLocal() {
+            localStorage.setItem('bank_sampah_master_siswa', JSON.stringify(masterSiswa));
+            localStorage.setItem('bank_sampah_transaksi', JSON.stringify(transactions));
+            localStorage.setItem('bank_sampah_harga', JSON.stringify(wastePrices));
+        }
+
+        function populateJenisDropdown() {
+            const select = document.getElementById('input-jenis');
+            if (!select) return;
+            select.innerHTML = '<option value="">-- Pilih Jenis --</option>';
+            wastePrices.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.jenis;
+                opt.textContent = `${item.jenis} (Rp ${item.harga.toLocaleString('id-ID')}/kg)`;
+                opt.dataset.harga = item.harga;
+                select.appendChild(opt);
+            });
+        }
+
+        function updateHargaDanTotal() {
+            const select = document.getElementById('input-jenis');
+            const selectedOption = select.options[select.selectedIndex];
+            if (selectedOption && selectedOption.dataset.harga) {
+                document.getElementById('input-nilai').value = selectedOption.dataset.harga;
+            } else {
+                document.getElementById('input-nilai').value = '';
+            }
+            calculateTotal();
+        }
+
+        function calculateTotal() {
+            const berat = parseFloat(document.getElementById('input-berat').value) || 0;
+            const nilai = parseFloat(document.getElementById('input-nilai').value) || 0;
+            const total = berat * nilai;
+            document.getElementById('display-total').innerText = `Rp ${Math.round(total).toLocaleString('id-ID')}`;
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const toastMsg = document.getElementById('toast-msg');
+            const toastIcon = document.getElementById('toast-icon');
+            if (!toast || !toastMsg || !toastIcon) return;
+
+            toastMsg.innerText = msg;
+            if (isError) {
+                toastIcon.className = "fa-solid fa-circle-exclamation text-rose-400";
+            } else {
+                toastIcon.className = "fa-solid fa-circle-check text-emerald-400";
+            }
+
+            toast.classList.remove('translate-y-20', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            setTimeout(() => {
+                toast.classList.remove('translate-y-0', 'opacity-100');
+                toast.classList.add('translate-y-20', 'opacity-0');
+            }, 3000);
+        }
+
+        function renderMasterSiswaDropdown() {
+            const select = document.getElementById('select-siswa-id');
+            if (!select) return;
+            select.innerHTML = '<option value="">-- Pilih Siswa dari Master Data --</option>';
+            
+            const sortedSiswa = [...masterSiswa].sort((a, b) => a.nama.localeCompare(b.nama));
+            
+            sortedSiswa.forEach(s => {
+                const opt = document.createElement('option');
+                opt.value = s.id;
+                opt.textContent = `${s.nama} (${s.kelas}) ${s.nis ? '- NIS: ' + s.nis : ''}`;
+                select.appendChild(opt);
+            });
+        }
+
+        function handleMasterSiswaSelect() {
+            const selectedId = document.getElementById('select-siswa-id').value;
+            const student = masterSiswa.find(s => s.id === selectedId);
+            if (student) {
+                document.getElementById('input-nama').value = student.nama;
+                document.getElementById('input-kelas').value = student.kelas;
+            } else {
+                document.getElementById('input-nama').value = '';
+                document.getElementById('input-kelas').value = '';
+            }
+        }
+
+        function renderMasterSiswaTable() {
+            const tbody = document.getElementById('table-master-siswa-body');
+            if (!tbody) return;
+            const search = (document.getElementById('search-master-siswa')?.value || '').toLowerCase();
+            tbody.innerHTML = '';
+
+            const filtered = masterSiswa.filter(s => 
+                s.nama.toLowerCase().includes(search) || 
+                s.kelas.toLowerCase().includes(search) ||
+                (s.nis && s.nis.toLowerCase().includes(search))
+            );
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" class="p-6 text-center text-slate-400">Belum ada data siswa. Silahkan tambah siswa baru.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach((s, index) => {
+                const countSetor = transactions.filter(t => t.nama.toLowerCase() === s.nama.toLowerCase()).length;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-3 text-slate-400 font-mono">${index + 1}</td>
+                    <td class="p-3 font-mono text-slate-500">${s.nis || '-'}</td>
+                    <td class="p-3 font-bold text-slate-800">${s.nama}</td>
+                    <td class="p-3"><span class="bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded text-[11px]">${s.kelas}</span></td>
+                    <td class="p-3 text-center font-semibold text-emerald-600">${countSetor}x</td>
+                    <td class="p-3 text-center flex items-center justify-center gap-1">
+                        <button onclick="editMasterSiswa('${s.id}')" class="text-slate-400 hover:text-emerald-600 p-1.5 transition" title="Edit">
+                            <i class="fa-solid fa-pen-to-square"></i>
+                        </button>
+                        <button onclick="deleteMasterSiswa('${s.id}')" class="text-slate-400 hover:text-rose-600 p-1.5 transition" title="Hapus">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function handleMasterSiswaSubmit(e) {
+            e.preventDefault();
+            const index = parseInt(document.getElementById('master-siswa-index').value);
+            const nis = document.getElementById('master-siswa-nis').value.trim();
+            const nama = document.getElementById('master-siswa-nama').value.trim();
+            const kelas = document.getElementById('master-siswa-kelas').value;
+
+            if (!nama || !kelas) {
+                showToast("Nama siswa dan kelas wajib diisi!", true);
+                return;
+            }
+
+            if (index >= 0) {
+                masterSiswa[index].nis = nis;
+                masterSiswa[index].nama = nama;
+                masterSiswa[index].kelas = kelas;
+                showToast(`Data siswa ${nama} berhasil diperbarui!`);
+            } else {
+                const newSiswa = {
+                    id: 'S-' + Date.now(),
+                    nis: nis,
+                    nama: nama,
+                    kelas: kelas
+                };
+                masterSiswa.push(newSiswa);
+                showToast(`Siswa ${nama} berhasil ditambahkan!`);
+            }
+
+            saveDataLocal();
+            resetMasterSiswaForm();
+            renderMasterSiswaDropdown();
+            renderMasterSiswaTable();
+            renderSaldoTable();
+        }
+
+        function editMasterSiswa(id) {
+            const index = masterSiswa.findIndex(s => s.id === id);
+            if (index !== -1) {
+                const s = masterSiswa[index];
+                document.getElementById('master-siswa-index').value = index;
+                document.getElementById('master-siswa-nis').value = s.nis || '';
+                document.getElementById('master-siswa-nama').value = s.nama;
+                document.getElementById('master-siswa-kelas').value = s.kelas;
+                document.getElementById('form-siswa-title').innerText = "Edit Data Siswa";
+                document.getElementById('btn-save-siswa').innerHTML = '<i class="fa-solid fa-check"></i> Simpan Perubahan';
+            }
+        }
+
+        function deleteMasterSiswa(id) {
+            const student = masterSiswa.find(s => s.id === id);
+            if (student && confirm(`Apakah Anda yakin ingin menghapus ${student.nama}?`)) {
+                masterSiswa = masterSiswa.filter(s => s.id !== id);
+                saveDataLocal();
+                renderMasterSiswaDropdown();
+                renderMasterSiswaTable();
+                showToast("Data siswa berhasil dihapus");
+            }
+        }
+
+        function downloadTemplateSiswa() {
+            const templateData = [
+                { "NIS": "202601", "Nama Siswa": "Budi Pratama", "Kelas": "7-A" },
+                { "NIS": "202602", "Nama Siswa": "Siti Nurhaliza", "Kelas": "8-B" },
+                { "NIS": "202603", "Nama Siswa": "Ahmad Rizky", "Kelas": "9-C" }
+            ];
+
+            const worksheet = XLSX.utils.json_to_sheet(templateData);
+            worksheet['!cols'] = [{ wch: 15 }, { wch: 30 }, { wch: 12 }];
+            
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Template Siswa");
+            
+            XLSX.writeFile(workbook, "Template_Master_Siswa_Bank_Sampah.xlsx");
+            showToast("Template Excel berhasil diunduh!");
+        }
+
+        function exportSiswaToExcel() {
+            if (masterSiswa.length === 0) {
+                showToast("Belum ada data siswa untuk di-export", true);
+                return;
+            }
+
+            const dataToExport = masterSiswa.map((s, idx) => ({
+                "No": idx + 1,
+                "NIS": s.nis || "-",
+                "Nama Siswa": s.nama,
+                "Kelas": s.kelas
+            }));
+
+            const worksheet = XLSX.utils.json_to_sheet(dataToExport);
+            worksheet['!cols'] = [{ wch: 6 }, { wch: 15 }, { wch: 30 }, { wch: 12 }];
+
+            const workbook = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(workbook, worksheet, "Master Siswa");
+
+            XLSX.writeFile(workbook, `Master_Siswa_Bank_Sampah_${new Date().toISOString().slice(0, 10)}.xlsx`);
+            showToast("Master Data Siswa berhasil di-export!");
+        }
+
+        function handleImportExcel(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    
+                    const firstSheetName = workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[firstSheetName];
+                    const jsonResult = XLSX.utils.sheet_to_json(worksheet, { defval: "" });
+
+                    if (jsonResult.length === 0) {
+                        showToast("File Excel kosong atau format tidak sesuai!", true);
+                        return;
+                    }
+
+                    let addedCount = 0;
+                    let updatedCount = 0;
+
+                    jsonResult.forEach(row => {
+                        const nis = String(row["NIS"] || row["nis"] || row["Nis"] || "").trim();
+                        const nama = String(row["Nama Siswa"] || row["Nama"] || row["NAMA"] || row["nama_siswa"] || "").trim();
+                        const kelas = String(row["Kelas"] || row["KELAS"] || row["kelas"] || "").trim();
+
+                        if (nama && kelas) {
+                            let existingIndex = -1;
+                            if (nis) {
+                                existingIndex = masterSiswa.findIndex(s => s.nis && s.nis.toString().trim() === nis);
+                            }
+                            if (existingIndex === -1) {
+                                existingIndex = masterSiswa.findIndex(s => s.nama.toLowerCase() === nama.toLowerCase() && s.kelas.toLowerCase() === kelas.toLowerCase());
+                            }
+
+                            if (existingIndex !== -1) {
+                                masterSiswa[existingIndex].nis = nis || masterSiswa[existingIndex].nis;
+                                masterSiswa[existingIndex].nama = nama;
+                                masterSiswa[existingIndex].kelas = kelas;
+                                updatedCount++;
+                            } else {
+                                masterSiswa.push({
+                                    id: 'S-' + Date.now() + Math.floor(Math.random() * 1000),
+                                    nis: nis,
+                                    nama: nama,
+                                    kelas: kelas
+                                });
+                                addedCount++;
+                            }
+                        }
+                    });
+
+                    saveDataLocal();
+                    renderMasterSiswaDropdown();
+                    renderMasterSiswaTable();
+                    renderSaldoTable();
+
+                    showToast(`Import Berhasil! (${addedCount} baru, ${updatedCount} diperbarui)`);
+                } catch (err) {
+                    console.error("Gagal import file Excel:", err);
+                    showToast("Gagal membaca file Excel!", true);
+                } finally {
+                    event.target.value = '';
+                }
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        function resetMasterSiswaForm() {
+            document.getElementById('form-master-siswa').reset();
+            document.getElementById('master-siswa-index').value = "-1";
+            document.getElementById('form-siswa-title').innerText = "Tambah Siswa Baru";
+            document.getElementById('btn-save-siswa').innerHTML = '<i class="fa-solid fa-floppy-disk"></i> Simpan Data Siswa';
+        }
+
+        function handleSetorSubmit(event) {
+            event.preventDefault();
+            const studentId = document.getElementById('select-siswa-id').value;
+            const nama = document.getElementById('input-nama').value.trim();
+            const kelas = document.getElementById('input-kelas').value;
+            const jenis = document.getElementById('input-jenis').value;
+            const berat = parseFloat(document.getElementById('input-berat').value) || 0;
+            const nilai = parseFloat(document.getElementById('input-nilai').value) || 0;
+            const total = berat * nilai;
+
+            if(!studentId || !nama || !kelas || !jenis || berat <= 0 || nilai <= 0) {
+                showToast("Pilih siswa dan lengkapi seluruh field!", true);
+                return;
+            }
+
+            const now = new Date();
+            const timestamp = now.getFullYear() + '-' +
+                String(now.getMonth() + 1).padStart(2, '0') + '-' +
+                String(now.getDate()).padStart(2, '0') + ' ' +
+                String(now.getHours()).padStart(2, '0') + ':' +
+                String(now.getMinutes()).padStart(2, '0');
+
+            const newTrx = {
+                id: 'TRX-' + Math.floor(100 + Math.random() * 900),
+                tanggal: timestamp,
+                nama: nama,
+                kelas: kelas,
+                jenis: jenis,
+                berat: berat,
+                nilai: nilai,
+                total: total
+            };
+
+            transactions.unshift(newTrx);
+            saveDataLocal();
+
+            if (googleSheetUrl) {
+                sendSingleTrxToSheet(newTrx);
+            }
+
+            showToast(`Setoran atas nama ${nama} berhasil dicatat!`);
+            resetForm();
+            renderStats();
+            renderRekapTable();
+            renderSaldoTable();
+            renderMasterSiswaTable();
+        }
+
+        function resetForm() {
+            document.getElementById('form-setor').reset();
+            document.getElementById('input-nama').value = '';
+            document.getElementById('input-kelas').value = '';
+            document.getElementById('display-total').innerText = 'Rp 0';
+        }
+
+        function renderStats() {
+            const totalBerat = transactions.reduce((sum, t) => sum + t.berat, 0);
+            const totalNilai = transactions.reduce((sum, t) => sum + t.total, 0);
+            const uniqueStudents = new Set(transactions.map(t => t.nama.toLowerCase())).size;
+
+            document.getElementById('stat-total-berat').innerText = `${totalBerat.toFixed(1)} kg`;
+            document.getElementById('stat-total-nilai').innerText = `Rp ${totalNilai.toLocaleString('id-ID')}`;
+            document.getElementById('stat-total-siswa').innerText = uniqueStudents;
+            document.getElementById('stat-total-transaksi').innerText = transactions.length;
+        }
+
+        function renderRekapTable() {
+            const tbody = document.getElementById('table-rekap-body');
+            if (!tbody) return;
+            const search = (document.getElementById('search-rekap')?.value || '').toLowerCase();
+            tbody.innerHTML = '';
+
+            const filtered = transactions.filter(t => 
+                t.nama.toLowerCase().includes(search) || 
+                t.kelas.toLowerCase().includes(search) ||
+                t.jenis.toLowerCase().includes(search)
+            );
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="9" class="p-6 text-center text-slate-400">Belum ada data setoran.</td></tr>`;
+                return;
+            }
+
+            filtered.forEach((t) => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-3.5 font-mono font-semibold text-emerald-700">${t.id}</td>
+                    <td class="p-3.5 text-slate-500">${t.tanggal}</td>
+                    <td class="p-3.5 font-semibold text-slate-800">${t.nama}</td>
+                    <td class="p-3.5"><span class="bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded text-[11px]">${t.kelas}</span></td>
+                    <td class="p-3.5">${t.jenis}</td>
+                    <td class="p-3.5 text-right font-semibold">${t.berat.toFixed(2)} kg</td>
+                    <td class="p-3.5 text-right">Rp ${t.nilai.toLocaleString('id-ID')}</td>
+                    <td class="p-3.5 text-right font-bold text-emerald-600">Rp ${t.total.toLocaleString('id-ID')}</td>
+                    <td class="p-3.5 text-center">
+                        <button onclick="deleteTrx('${t.id}')" class="text-slate-400 hover:text-rose-600 p-1 transition" title="Hapus">
+                            <i class="fa-solid fa-trash-can"></i>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function deleteTrx(id) {
+            if(confirm("Apakah Anda yakin ingin menghapus transaksi ini?")) {
+                transactions = transactions.filter(t => t.id !== id);
+                saveDataLocal();
+                renderStats();
+                renderRekapTable();
+                renderSaldoTable();
+                renderMasterSiswaTable();
+                showToast("Transaksi berhasil dihapus");
+            }
+        }
+
+        function renderSaldoTable() {
+            const tbody = document.getElementById('table-saldo-body');
+            if (!tbody) return;
+            const search = (document.getElementById('search-saldo')?.value || '').toLowerCase();
+            tbody.innerHTML = '';
+
+            const saldoMap = {};
+            transactions.forEach(t => {
+                const key = `${t.nama.trim()}___${t.kelas}`;
+                if (!saldoMap[key]) {
+                    saldoMap[key] = { nama: t.nama, kelas: t.kelas, count: 0, totalBerat: 0, totalSaldo: 0 };
+                }
+                saldoMap[key].count += 1;
+                saldoMap[key].totalBerat += t.berat;
+                saldoMap[key].totalSaldo += t.total;
+            });
+
+            const studentList = Object.values(saldoMap).filter(s => 
+                s.nama.toLowerCase().includes(search) || 
+                s.kelas.toLowerCase().includes(search)
+            );
+
+            if (studentList.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="5" class="p-6 text-center text-slate-400">Belum ada saldo siswa tersimpan.</td></tr>`;
+                return;
+            }
+
+            studentList.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50 transition';
+                tr.innerHTML = `
+                    <td class="p-3.5 font-bold text-slate-800">${s.nama}</td>
+                    <td class="p-3.5"><span class="bg-slate-100 text-slate-700 font-medium px-2 py-0.5 rounded text-[11px]">${s.kelas}</span></td>
+                    <td class="p-3.5 text-center">${s.count} kali</td>
+                    <td class="p-3.5 text-right font-semibold">${s.totalBerat.toFixed(2)} kg</td>
+                    <td class="p-3.5 text-right font-extrabold text-emerald-700">Rp ${s.totalSaldo.toLocaleString('id-ID')}</td>
+                `;
+                tbody.appendChild(tr);
+            });
+        }
+
+        function renderHargaSettings() {
+            const container = document.getElementById('harga-list');
+            if (!container) return;
+            container.innerHTML = '';
+            wastePrices.forEach((item, index) => {
+                const div = document.createElement('div');
+                div.className = 'flex items-center gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200';
+                div.innerHTML = `
+                    <input type="text" value="${item.jenis}" onchange="updateHargaItem(${index}, 'jenis', this.value)"
+                        class="flex-1 px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 outline-none">
+                    <div class="flex items-center gap-1">
+                        <span class="text-xs text-slate-500 font-semibold">Rp</span>
+                        <input type="number" value="${item.harga}" onchange="updateHargaItem(${index}, 'harga', this.value)"
+                            class="w-28 px-3 py-1.5 rounded-lg border border-slate-300 text-xs focus:ring-2 focus:ring-emerald-500 outline-none text-right font-semibold">
+                        <span class="text-xs text-slate-500">/kg</span>
+                    </div>
+                    <button onclick="removeHargaItem(${index})" class="text-slate-400 hover:text-rose-600 px-2 py-1">
+                        <i class="fa-solid fa-xmark"></i>
+                    </button>
+                `;
+                container.appendChild(div);
+            });
+        }
+
+        function updateHargaItem(index, field, value) {
+            if (field === 'harga') wastePrices[index].harga = parseFloat(value) || 0;
+            if (field === 'jenis') wastePrices[index].jenis = value;
+            saveDataLocal();
+            populateJenisDropdown();
+        }
+
+        function addNewJenisHarga() {
+            wastePrices.push({ id: Date.now(), jenis: 'Jenis Baru', harga: 1000 });
+            saveDataLocal();
+            renderHargaSettings();
+            populateJenisDropdown();
+        }
+
+        function removeHargaItem(index) {
+            wastePrices.splice(index, 1);
+            saveDataLocal();
+            renderHargaSettings();
+            populateJenisDropdown();
+        }
+
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            document.querySelectorAll('.tab-content').forEach(content => content.classList.add('hidden'));
+
+            const targetTab = document.getElementById(`tab-${tabName}`);
+            const targetSection = document.getElementById(`section-${tabName}`);
+            if (targetTab) targetTab.classList.add('active');
+            if (targetSection) targetSection.classList.remove('hidden');
+        }
+
+        function openSettingsModal() {
+            document.getElementById('sheet-url-input').value = googleSheetUrl;
+            document.getElementById('modal-settings').classList.remove('hidden');
+        }
+
+        function closeSettingsModal() {
+            document.getElementById('modal-settings').classList.add('hidden');
+        }
+
+        function saveSheetUrl() {
+            googleSheetUrl = document.getElementById('sheet-url-input').value.trim();
+            localStorage.setItem('bank_sampah_sheet_url', googleSheetUrl);
+            updateSheetStatusUI();
+            closeSettingsModal();
+            showToast("URL Google Sheet berhasil disimpan!");
+        }
+
+        function updateSheetStatusUI() {
+            const badge = document.getElementById('sync-status-badge');
+            const sidebar = document.getElementById('sidebar-sheet-status');
+            if (googleSheetUrl) {
+                if (badge) {
+                    badge.className = "px-2.5 py-1 rounded-lg bg-emerald-400/20 text-emerald-100 font-medium flex items-center gap-1.5";
+                    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Google Sheet Terhubung`;
+                }
+                if (sidebar) {
+                    sidebar.innerText = "Terhubung";
+                    sidebar.className = "font-bold text-emerald-300";
+                }
+            } else {
+                if (badge) {
+                    badge.className = "px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-200 font-medium flex items-center gap-1.5";
+                    badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-amber-400"></span> Tersimpan Lokal`;
+                }
+                if (sidebar) {
+                    sidebar.innerText = "Belum Terhubung";
+                    sidebar.className = "font-bold text-amber-300";
+                }
+            }
+        }
+
+        function sendSingleTrxToSheet(trx) {
+            if (!googleSheetUrl) return;
+
+            fetch(googleSheetUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(trx)
+            }).then(() => {
+                showToast("Data disinkronkan ke Google Sheets!");
+            }).catch(err => {
+                console.error("Sheet sync error:", err);
+            });
+        }
+
+        function syncAllToSheet() {
+            if (!googleSheetUrl) {
+                openSettingsModal();
+                showToast("Masukkan URL Apps Script Google Sheets terlebih dahulu!", true);
+                return;
+            }
+
+            showToast("Mengirim seluruh data ke Google Sheet...");
+            
+            transactions.forEach(trx => {
+                fetch(googleSheetUrl, {
+                    method: 'POST',
+                    mode: 'no-cors',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(trx)
+                });
+            });
+
+            setTimeout(() => {
+                showToast(`Selesai mengirim ${transactions.length} baris data ke Google Sheet!`);
+            }, 1500);
+        }
+
+        function exportToCSV() {
+            if (transactions.length === 0) {
+                showToast("Tidak ada data untuk diunduh", true);
+                return;
+            }
+
+            let csvContent = "data:text/csv;charset=utf-8,";
+            csvContent += "ID,Tanggal,Nama Siswa,Kelas,Jenis Sampah,Berat (kg),Nilai (Rp/kg),Total (Rp)\n";
+
+            transactions.forEach(t => {
+                const row = `"${t.id}","${t.tanggal}","${t.nama}","${t.kelas}","${t.jenis}",${t.berat},${t.nilai},${t.total}`;
+                csvContent += row + "\n";
+            });
+
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement("a");
+            link.setAttribute("href", encodedUri);
+            link.setAttribute("download", `Rekap_Bank_Sampah_Sekolah_${new Date().toISOString().slice(0,10)}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast("File CSV berhasil diunduh!");
+        }
+    </script>
+</body>
+</html>

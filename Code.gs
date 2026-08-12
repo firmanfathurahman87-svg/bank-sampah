@@ -1,70 +1,59 @@
-// Konfigurasi Nama Sheet Utama untuk Menyimpan Transaksi
-const SHEET_NAME = "Transaksi";
-
-// Header Kolom Standar di Google Sheets
-const HEADERS = [
-  "ID Transaksi",
-  "Tanggal",
-  "Nama Siswa",
-  "Kelas",
-  "Jenis Sampah",
-  "Berat (kg)",
-  "Nilai (Rp/kg)",
-  "Total (Rp)",
-  "Waktu Server"
-];
-
-/**
- * Memproses permintaan POST dari aplikasi web Bank Sampah Sekolah
- * @param {Object} e - Event object bawaan Apps Script Web App
- */
-function doPost(e) {
-  try {
-    const sheet = getOrCreateSheet();
-    let data;
-
-    // Membaca data payload JSON yang dikirimkan oleh aplikasi frontend
-    if (e && e.postData && e.postData.contents) {
-      data = JSON.parse(e.postData.contents);
-    } else {
-      throw new Error("Payload data tidak ditemukan atau format tidak sesuai.");
-    }
-
-    // Jika data dikirim dalam bentuk Array (Proses Sync Semua Data)
-    if (Array.isArray(data)) {
-      data.forEach(item => appendTransactionRow(sheet, item));
-    } else { // Jika dikirim sebagai objek tunggal (Setoran baru)
-      appendTransactionRow(sheet, data);
-    }
-
-    // Mengembalikan respon JSON sukses
-    return createJsonResponse({
-      status: "success",
-      message: "Data setoran berhasil disimpan ke Google Sheets."
-    });
-
-  } catch (error) {
-    // Mengembalikan respon JSON jika terjadi kesalahan
-    return createJsonResponse({
-      status: "error",
-      message: error.toString()
-    });
-  }
-}
-
+// ... existing code ...
 /**
  * Memproses permintaan GET untuk cek status service dan baca ringkasan
  */
 function doGet(e) {
   try {
-    const sheet = getOrCreateSheet();
-    const rows = sheet.getDataRange().getValues();
+    // Jika dipanggil oleh aplikasi frontend dengan parameter action=json
+    if (e && e.parameter && e.parameter.action === "json") {
+      const sheet = getOrCreateSheet();
+      const rows = sheet.getDataRange().getValues();
+      return createJsonResponse({
+        status: "online",
+        message: "API Bank Sampah Sekolah siap digunakan.",
+        totalData: Math.max(0, rows.length - 1)
+      });
+    }
 
-    return createJsonResponse({
-      status: "online",
-      message: "API Bank Sampah Sekolah siap digunakan.",
-      totalData: Math.max(0, rows.length - 1)
-    });
+    // Tampilan halaman petunjuk visual jika URL Apps Script dibuka langsung di browser
+    const htmlOutput = `
+      <!DOCTYPE html>
+      <html>
+      <head>
+        <base target="_top">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <style>
+          body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; text-align: center; padding: 40px 20px; background-color: #f1f5f9; color: #334155; }
+          .card { background: white; max-width: 520px; margin: 0 auto; padding: 32px; border-radius: 16px; box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1); border: 1px solid #e2e8f0; }
+          .icon { font-size: 48px; margin-bottom: 12px; }
+          h2 { color: #047857; margin-top: 0; font-size: 22px; }
+          p { font-size: 14px; line-height: 1.6; color: #64748b; }
+          .status { display: inline-block; background: #dcfce7; color: #166534; padding: 6px 14px; border-radius: 20px; font-weight: bold; font-size: 13px; margin: 10px 0; }
+          ol { text-align: left; font-size: 13px; line-height: 1.8; color: #334155; background: #f8fafc; padding: 16px 16px 16px 36px; border-radius: 10px; border: 1px solid #cbd5e1; }
+        </style>
+      </head>
+      <body>
+        <div class="card">
+          <div class="icon">🌱</div>
+          <h2>API Bank Sampah Sekolah Aktif!</h2>
+          <div class="status">✓ Google Sheets API Terhubung</div>
+          <p>URL ini adalah <strong>Layanan Backend (Penghubung Google Sheets)</strong>.</p>
+          <hr style="border:0; border-top:1px solid #e2e8f0; margin:20px 0;">
+          <p style="text-align:left; font-weight:bold; color:#0f172a; margin-bottom:6px;">Langkah Membuka Aplikasi Utama:</p>
+          <ol>
+            <li>Buka file <strong>index.html</strong> (file <code>aplikasi_bank_sa....html</code> yang terunduh di folder Downloads Anda).</li>
+            <li>Klik tombol <strong>"Setup Spreadsheet"</strong> di pojok kanan atas aplikasi.</li>
+            <li>Tempelkan URL Web App ini ke dalam aplikasi.</li>
+          </ol>
+        </div>
+      </body>
+      </html>
+    `;
+
+    return HtmlService.createHtmlOutput(htmlOutput)
+      .setTitle("API Bank Sampah Sekolah")
+      .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+
   } catch (error) {
     return createJsonResponse({
       status: "error",
@@ -76,81 +65,51 @@ function doGet(e) {
 /**
  * Mengambil sheet "Transaksi" atau membuatnya secara otomatis jika belum ada
  */
-function getOrCreateSheet() {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sheet = ss.getSheetByName(SHEET_NAME);
+// ... existing code ...
+```
 
-  if (!sheet) {
-    sheet = ss.insertSheet(SHEET_NAME);
-  }
+```markdown:Pedoman Instalasi Google Apps Script:GUIDE.md
+<!-- ... existing code ... -->
+3. Klik tombol **Terapkan (Deploy)**.
 
-  // Jika sheet masih kosong, tambahkan header dan beri warna style
-  if (sheet.getLastRow() === 0) {
-    sheet.appendRow(HEADERS);
-    
-    // Memberikan style profesional pada baris header (Emerald)
-    const headerRange = sheet.getRange(1, 1, 1, HEADERS.length);
-    headerRange.setBackground("#047857"); // Emerald 700
-    headerRange.setFontColor("#FFFFFF");
-    headerRange.setFontWeight("bold");
-    headerRange.setHorizontalAlignment("center");
-    sheet.setFrozenRows(1);
-  }
+4. Google akan meminta otorisasi akses (*Authorize access*):
 
-  return sheet;
-}
+   * Klik **Otorisasi akses**.
 
-/**
- * Menambahkan satu baris data transaksi ke dalam Google Sheet
- */
-function appendTransactionRow(sheet, trx) {
-  const now = new Date();
-  const timestampServer = Utilities.formatDate(now, Session.getScriptTimeZone(), "yyyy-MM-dd HH:mm:ss");
+   * Pilih akun Google Anda.
 
-  const row = [
-    trx.id || "TRX-" + now.getTime(),
-    trx.tanggal || timestampServer,
-    trx.nama || "",
-    trx.kelas || "",
-    trx.jenis || "",
-    Number(trx.berat) || 0,
-    Number(trx.nilai) || 0,
-    Number(trx.total) || 0,
-    timestampServer
-  ];
+   * Jika muncul peringatan *"Google hasn't verified this app" / "Google belum memverifikasi aplikasi ini"*, klik **Advanced (Lanjutan)** di bagian kiri bawah.
 
-  sheet.appendRow(row);
+   * Klik **Go to Bank Sampah (unsafe) / Lanjutkan**.
 
-  // Menerapkan format angka desimal & mata uang pada baris baru
-  const lastRow = sheet.getLastRow();
-  sheet.getRange(lastRow, 6).setNumberFormat("0.00"); // Format Berat (kg)
-  sheet.getRange(lastRow, 7).setNumberFormat('"Rp "#,##0'); // Format Nilai per kg
-  sheet.getRange(lastRow, 8).setNumberFormat('"Rp "#,##0'); // Format Total Rp
-}
+   * Klik **Allow / Izinkan**.
 
-/**
- * Helper untuk membuat output JSON HTTP response
- */
-function createJsonResponse(data) {
-  return ContentService.createTextOutput(JSON.stringify(data))
-    .setMimeType(ContentService.MimeType.JSON);
-}
+5. Setelah berhasil, Anda akan mendapatkan **URL Aplikasi Web (Web App URL)**. Salin URL tersebut (Format: `https://script.google.com/macros/s/AKfycb.../exec`).
 
-/**
- * Fungsi pengujian manual (dapat dijalankan dari editor Apps Script)
- */
-function testInsertDummyData() {
-  const dummyData = {
-    id: "TRX-TEST-001",
-    tanggal: "2026-08-03 11:00",
-    nama: "Budi Santoso",
-    kelas: "7-A",
-    jenis: "Plastik Botol/Gelas",
-    berat: 2.5,
-    nilai: 3000,
-    total: 7500
-  };
-  const sheet = getOrCreateSheet();
-  appendTransactionRow(sheet, dummyData);
-  Logger.log("Uji coba berhasil! Baris tes telah ditambahkan ke Google Sheet.");
-}
+## ⚠️ Mengatasi Error "Maaf, saat ini tidak dapat membuka file"
+
+Jika saat membuka URL di browser Anda menemui pesan error Drive tersebut, ikuti 3 langkah berikut:
+
+1. **Update Deploy Baru**:
+   * Di Apps Script, klik **Deploy** $\rightarrow$ **Penerapan Baru (New deployment)**.
+   * Pastikan *Who has access* diatur ke **Anyone (Siapa Saja)**.
+   * Klik **Deploy** dan salin URL baru yang didapatkan.
+
+2. **Gunakan Mode Incognito / Tab Penyamaran**:
+   * Buka tab baru di Chrome dengan **`Ctrl + Shift + N`** (Incognito Window).
+   * Tempelkan URL Web App di sana. Mengapa? Karena Google Chrome yang terhubung ke banyak akun Google (*multi-login*) sering memblokir domain `script.googleusercontent.com`.
+
+3. **Langsung Tempelkan ke Aplikasi (`index.html`)**:
+   * Anda tidak perlu membuka URL Web App tersebut langsung di tab utama browser.
+   * Cukup salin URL Apps Script tersebut, lalu buka file **`index.html`** aplikasi Bank Sampah.
+   * Klik tombol **Setup Spreadsheet** di pojok kanan atas dan tempelkan URL-nya di sana.
+
+## 🔗 Langkah 4: Menghubungkan URL ke Aplikasi Bank Sampah
+<!-- ... existing code ... -->
+```
+
+### Langkah Selanjutnya:
+1. Salin kode `code.gs` terbaru di atas ke editor Apps Script Anda.
+2. Di Apps Script, buat deployment baru: **Deploy** $\rightarrow$ **New Deployment** $\rightarrow$ Pastikan *Who has access* diset **Anyone** (Siapa saja).
+3. **Penting:** Salin URL Web App yang dihasilkan lalu tempelkan langsung ke tombol **"Setup Spreadsheet"** pada aplikasi `index.html`. 
+4. Jika Anda ingin menguji URL-nya di browser, buka di jendela **Incognito (Ctrl+Shift+N)** agar tidak terbentur konflik multi-akun Google Chrome.
